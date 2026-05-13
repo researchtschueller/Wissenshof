@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wissenshof v1.1.1 — Open-Access-Such-Werkzeug</title>
+<meta name="description" content="Open-Access-Such-Werkzeug für wissenschaftliche Literatur, freie Bücher und Preprints. Vereint OpenAlex, DOAB, Zenodo, Gutendex, arXiv, Crossref, Semantic Scholar, PubMed.">
+<meta name="author" content="Thomas Schüller">
+<meta name="keywords" content="open access, science, search, OER, DOAB, OpenAlex, Zenodo, arXiv, transdisziplinär">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* werkstattlinie embedded (Memory #17) */
+:root {
+  --bg: #0f1115; --bg-elevated: #161922; --bg-card: #1a1d26; --bg-canvas: #0a0c10;
+  --fg: #d8d2c4; --fg-muted: #8a8576; --fg-soft: #6a6657;
+  --accent: #d99c4a; --accent-soft: rgba(217,156,74,0.12); --accent-strong: rgba(217,156,74,0.30);
+  --status-green: #8fa57a; --status-red: #b87060; --status-blue: #7a95a5; --status-purple: #927ab0; --status-amber: #c5a558;
+  --rule: #2a2d36;
+  --font-serif: 'EB Garamond', Georgia, serif;
+  --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+  --fs-xs: 0.72rem; --fs-sm: 0.82rem; --fs-base: 1rem; --fs-md: 1.125rem; --fs-lg: 1.3rem; --fs-xl: 1.6rem; --fs-2xl: 2rem;
+  --lh-tight: 1.2; --lh-normal: 1.5; --lh-loose: 1.7;
+  --ls-mono: 0.05em; --ls-caps: 0.1em; --ls-eyebrow: 0.15em;
+  --sp-1: 0.25rem; --sp-2: 0.5rem; --sp-3: 0.75rem; --sp-4: 1rem; --sp-5: 1.25rem; --sp-6: 1.5rem; --sp-8: 2rem;
+  --radius-sm: 2px; --radius-md: 4px;
+  --border-thin: 1px solid var(--rule);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-serif); font-size: var(--fs-base); line-height: var(--lh-normal);
+  -webkit-font-smoothing: antialiased; min-height: 100vh;
+}
+.wl-topbar {
+  display: flex; align-items: center; padding: 0 var(--sp-4); gap: var(--sp-3);
+  background: var(--bg-elevated); border-bottom: var(--border-thin);
+  font-family: var(--font-mono); font-size: var(--fs-xs); height: 50px;
+}
+.wl-brand { color: var(--accent); font-weight: 600; letter-spacing: var(--ls-eyebrow); text-transform: uppercase; }
+.wl-brand-sub { color: var(--fg-muted); margin-left: var(--sp-2); }
+.wl-topbar-spacer { flex: 1; }
+.wl-btn {
+  font-family: var(--font-mono); font-size: var(--fs-xs);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--bg-card); color: var(--fg); border: var(--border-thin);
+  cursor: pointer; text-transform: uppercase; letter-spacing: var(--ls-mono);
+  border-radius: var(--radius-sm); transition: all 0.1s;
+}
+.wl-btn:hover:not(:disabled) { background: var(--bg-elevated); border-color: var(--accent); color: var(--accent); }
+.wl-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.wl-btn--primary { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-strong); }
+.wl-btn--primary:hover:not(:disabled) { background: var(--accent); color: var(--bg); }
+.wl-container { max-width: 1280px; margin: 0 auto; padding: var(--sp-6) var(--sp-4); }
+.wl-search-block {
+  background: var(--bg-elevated); padding: var(--sp-5); border-left: 3px solid var(--accent);
+  margin-bottom: var(--sp-5);
+}
+.wl-search-row { display: flex; gap: var(--sp-3); margin-bottom: var(--sp-4); flex-wrap: wrap; align-items: stretch; }
+.wl-search-input {
+  flex: 1; min-width: 280px;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--bg-canvas); color: var(--fg);
+  border: var(--border-thin); border-radius: var(--radius-sm);
+  font-family: var(--font-serif); font-size: var(--fs-md);
+}
+.wl-search-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.wl-filter-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--sp-3); margin-top: var(--sp-3);
+}
+.wl-filter { display: flex; flex-direction: column; gap: var(--sp-1); }
+.wl-filter label {
+  font-family: var(--font-mono); font-size: var(--fs-xs);
+  text-transform: uppercase; letter-spacing: var(--ls-caps); color: var(--fg-muted);
+}
+.wl-filter select, .wl-filter input {
+  padding: var(--sp-2); background: var(--bg-canvas); color: var(--fg);
+  border: var(--border-thin); border-radius: var(--radius-sm);
+  font-family: var(--font-mono); font-size: var(--fs-sm);
+}
+.wl-filter select:focus, .wl-filter input:focus { outline: none; border-color: var(--accent); }
+.wl-sources-wrap { margin-top: var(--sp-4); }
+.wl-sources-label {
+  font-family: var(--font-mono); font-size: var(--fs-xs);
+  text-transform: uppercase; letter-spacing: var(--ls-caps); color: var(--fg-muted);
+  margin-bottom: var(--sp-2);
+}
+.wl-source-toggle { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.wl-source-toggle label {
+  display: flex; align-items: center; gap: var(--sp-2);
+  font-family: var(--font-mono); font-size: var(--fs-xs);
+  padding: var(--sp-1) var(--sp-3); background: var(--bg-card);
+  border: var(--border-thin); border-radius: var(--radius-sm); cursor: pointer;
+  text-transform: uppercase; letter-spacing: var(--ls-mono);
+}
+.wl-source-toggle input[type="checkbox"] { accent-color: var(--accent); }
+.wl-source-toggle label:has(input:checked) { border-color: var(--accent); color: var(--accent); }
+.wl-extended-toggle {
+  margin-top: var(--sp-3); cursor: pointer; user-select: none;
+  font-family: var(--font-mono); font-size: var(--fs-xs);
+  color: var(--fg-muted); text-transform: uppercase; letter-spacing: var(--ls-caps);
+}
+.wl-extended-toggle:hover { color: var(--accent); }
+.wl-source-extended { display: none; margin-top: var(--sp-2); }
+.wl-source-extended.wl-open { display: flex; }
+.wl-stats {
+  display: flex; gap: var(--sp-5); margin-bottom: var(--sp-4); flex-wrap: wrap;
+  font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-muted);
+  padding: var(--sp-2) 0; border-bottom: var(--border-thin);
+}
+.wl-stats span strong { color: var(--fg); margin-left: 0.4em; }
+.wl-stats .wl-accent strong { color: var(--accent); }
+.wl-results {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: var(--sp-4);
+}
+.wl-result-card {
+  background: var(--bg-elevated); padding: var(--sp-4) var(--sp-5);
+  border-left: 3px solid var(--rule);
+  transition: border-color 0.1s; position: relative;
+}
+.wl-result--peer    { border-left-color: var(--status-green); }
+.wl-result--book    { border-left-color: var(--accent); }
+.wl-result--classic { border-left-color: var(--status-amber); }
+.wl-result--crossref{ border-left-color: var(--status-blue); }
+.wl-result--preprint{ border-left-color: var(--status-purple); }
+.wl-result--data    { border-left-color: #5fa39a; }
+.wl-result--medical { border-left-color: #c87878; }
+.wl-result__source {
+  font-family: var(--font-mono); font-size: var(--fs-xs);
+  text-transform: uppercase; letter-spacing: var(--ls-caps);
+  color: var(--accent); margin-bottom: var(--sp-1);
+  display: flex; justify-content: space-between; gap: var(--sp-3);
+}
+.wl-result__year { color: var(--fg-muted); font-weight: normal; }
+.wl-result__title { font-weight: 600; font-size: var(--fs-md); line-height: var(--lh-tight); margin-bottom: var(--sp-2); }
+.wl-result__authors { font-size: var(--fs-sm); color: var(--fg-muted); margin-bottom: var(--sp-2); font-style: italic; }
+.wl-result__meta {
+  font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-soft);
+  margin-bottom: var(--sp-3); line-height: var(--lh-normal);
+}
+.wl-result__abstract {
+  font-size: var(--fs-sm); color: var(--fg-muted); margin-bottom: var(--sp-3);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.wl-tag-row { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.wl-tag {
+  display: inline-block; font-family: var(--font-mono); font-size: var(--fs-xs);
+  font-weight: 600; padding: 2px var(--sp-2); border-radius: var(--radius-sm);
+  letter-spacing: var(--ls-mono); text-transform: uppercase;
+}
+.wl-tag--green  { background: rgba(143,165,122,0.20); color: var(--status-green); }
+.wl-tag--red    { background: rgba(184,112,96,0.20);  color: var(--status-red); }
+.wl-tag--blue   { background: rgba(122,149,165,0.25); color: var(--status-blue); }
+.wl-tag--amber  { background: rgba(197,165,88,0.20);  color: var(--status-amber); }
+.wl-tag--accent { background: var(--accent-soft);     color: var(--accent); }
+.wl-tag--purple { background: rgba(146,122,176,0.20); color: var(--status-purple); }
+.wl-result__actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); flex-wrap: wrap; }
+.wl-link-btn {
+  font-family: var(--font-mono); font-size: var(--fs-xs);
+  padding: var(--sp-1) var(--sp-3); background: var(--bg-card); color: var(--fg);
+  border: var(--border-thin); border-radius: var(--radius-sm); text-decoration: none;
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  text-transform: uppercase; letter-spacing: var(--ls-mono); cursor: pointer;
+}
+.wl-link-btn:hover { border-color: var(--accent); color: var(--accent); }
+.wl-fav-btn.wl-fav--on { color: var(--accent); border-color: var(--accent); }
+.wl-empty, .wl-loading {
+  padding: var(--sp-8); text-align: center; color: var(--fg-muted); font-style: italic;
+}
+.wl-loading { color: var(--accent); }
+.wl-empty h3 {
+  font-family: var(--font-mono); font-size: var(--fs-base); text-transform: uppercase;
+  letter-spacing: var(--ls-caps); color: var(--accent); margin-bottom: var(--sp-3); font-style: normal;
+}
+.wl-empty ul { display: inline-block; text-align: left; }
+.wl-tabs { display: flex; gap: var(--sp-1); margin-bottom: var(--sp-4); border-bottom: var(--border-thin); }
+.wl-tab {
+  padding: var(--sp-2) var(--sp-4); background: transparent; color: var(--fg-muted);
+  border: none; border-bottom: 2px solid transparent;
+  font-family: var(--font-mono); font-size: var(--fs-xs); cursor: pointer;
+  text-transform: uppercase; letter-spacing: var(--ls-mono);
+}
+.wl-tab:hover { color: var(--fg); }
+.wl-tab--active { color: var(--accent); border-bottom-color: var(--accent); }
+.wl-modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: none; align-items: center; justify-content: center; z-index: 100; padding: var(--sp-4);
+}
+.wl-modal--open { display: flex; }
+.wl-modal-content {
+  background: var(--bg-elevated); padding: var(--sp-5); max-width: 800px; width: 100%;
+  max-height: 80vh; overflow-y: auto; border-left: 3px solid var(--accent);
+}
+.wl-modal-title {
+  font-family: var(--font-mono); font-size: var(--fs-sm); text-transform: uppercase;
+  letter-spacing: var(--ls-caps); color: var(--accent); margin-bottom: var(--sp-3);
+}
+.wl-export-area {
+  width: 100%; min-height: 300px;
+  background: var(--bg-canvas); color: var(--fg);
+  border: var(--border-thin); padding: var(--sp-3);
+  font-family: var(--font-mono); font-size: var(--fs-sm); line-height: var(--lh-loose);
+  resize: vertical;
+}
+.wl-modal-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); flex-wrap: wrap; }
+.wl-footer {
+  margin-top: var(--sp-8); padding: var(--sp-5) var(--sp-4); border-top: var(--border-thin);
+  font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-soft);
+  letter-spacing: var(--ls-mono); text-transform: uppercase; line-height: var(--lh-loose);
+  text-align: center;
+}
+.wl-footer a { color: var(--fg-muted); text-decoration: none; }
+.wl-footer a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wl-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+@media (max-width: 720px) {
+  .wl-container { padding: var(--sp-4) var(--sp-3); }
+  .wl-results { grid-template-columns: 1fr; }
+  .wl-stats { flex-direction: column; gap: var(--sp-2); }
+}
+</style>
+</head>
+
+<body class="ebene-werkzeug">
+
+<header class="wl-topbar" role="banner">
+  <span class="wl-brand">Wissenshof</span><span class="wl-brand-sub">v1.1.1 — OA-Suche</span>
+  <span class="wl-topbar-spacer"></span>
+  <button class="wl-btn" id="btn-lang" aria-label="Sprache wechseln / Switch language">DE / EN</button>
+  <button class="wl-btn" id="btn-favs-only">★ <span data-i18n="favs">Favoriten</span> (<span id="favs-count">0</span>)</button>
+  <button class="wl-btn wl-btn--primary" id="btn-export" disabled>↓ <span data-i18n="export">Export</span></button>
+</header>
+
+<main class="wl-container">
+
+  <section class="wl-search-block" aria-labelledby="search-heading">
+    <h2 id="search-heading" class="wl-sr-only">Suche</h2>
+    <div class="wl-search-row">
+      <input type="search" id="search-input" class="wl-search-input"
+             placeholder="Suchbegriff — z.B. consciousness, Kant, Plessner, Predictive Processing"
+             aria-label="Suchbegriff">
+      <button class="wl-btn wl-btn--primary" id="btn-search">▶ <span data-i18n="search">Suche</span></button>
+    </div>
+
+    <div class="wl-filter-grid">
+      <div class="wl-filter">
+        <label for="filter-lang" data-i18n="lang">Sprache</label>
+        <select id="filter-lang">
+          <option value="">— alle —</option>
+          <option value="de">Deutsch</option>
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+          <option value="es">Español</option>
+          <option value="it">Italiano</option>
+        </select>
+      </div>
+      <div class="wl-filter">
+        <label for="filter-year-from" data-i18n="year_from">Jahr ab</label>
+        <input type="number" id="filter-year-from" min="1700" max="2026" placeholder="z.B. 2020">
+      </div>
+      <div class="wl-filter">
+        <label for="filter-year-to" data-i18n="year_to">Jahr bis</label>
+        <input type="number" id="filter-year-to" min="1700" max="2026" placeholder="z.B. 2026">
+      </div>
+      <div class="wl-filter">
+        <label for="filter-oa" data-i18n="oa_only">nur Open Access</label>
+        <select id="filter-oa">
+          <option value="any">— egal —</option>
+          <option value="oa">nur OA</option>
+          <option value="full">nur Volltext</option>
+        </select>
+      </div>
+      <div class="wl-filter">
+        <label for="filter-type" data-i18n="type">Typ</label>
+        <select id="filter-type">
+          <option value="">— alle —</option>
+          <option value="article">Artikel</option>
+          <option value="book">Buch</option>
+          <option value="chapter">Buchkapitel</option>
+          <option value="preprint">Preprint</option>
+          <option value="dataset">Dataset</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="wl-sources-wrap">
+      <div class="wl-sources-label" data-i18n="sources_default">Quellen — Standard (5)</div>
+      <div class="wl-source-toggle" role="group" aria-label="Standard-Quellen">
+        <label><input type="checkbox" id="src-openalex" checked> OpenAlex</label>
+        <label><input type="checkbox" id="src-doab" checked> DOAB</label>
+        <label><input type="checkbox" id="src-zenodo" checked> Zenodo</label>
+        <label><input type="checkbox" id="src-gutendex" checked> Gutendex</label>
+        <label><input type="checkbox" id="src-crossref" checked> Crossref</label>
+      </div>
+      <div class="wl-extended-toggle" id="extended-toggle" role="button" tabindex="0" aria-expanded="false">
+        ▸ <span data-i18n="more_sources">Weitere Quellen (Preprints, Medizin) anzeigen</span>
+      </div>
+      <div class="wl-source-toggle wl-source-extended" id="extended-sources" role="group" aria-label="Erweiterte Quellen">
+        <label><input type="checkbox" id="src-arxiv"> arXiv</label>
+        <label><input type="checkbox" id="src-semanticscholar"> Semantic Scholar</label>
+        <label><input type="checkbox" id="src-pubmed"> PubMed</label>
+      </div>
+    </div>
+  </section>
+
+  <div class="wl-stats" id="stats-bar" role="status" aria-live="polite">
+    <span><span data-i18n="status">Status</span>:<strong id="stat-status" data-i18n="ready">bereit</strong></span>
+    <span class="wl-accent"><span data-i18n="hits">Treffer</span>:<strong id="stat-hits">0</strong></span>
+    <span><span data-i18n="from_sources">aus Quellen</span>:<strong id="stat-sources">0/0</strong></span>
+    <span><span data-i18n="favs">Favoriten</span>:<strong id="stat-favs">0</strong></span>
+    <span><span data-i18n="last_query">letzte Suche</span>:<strong id="stat-query">—</strong></span>
+  </div>
+
+  <section aria-labelledby="results-heading">
+    <h2 id="results-heading" class="wl-sr-only">Suchergebnisse</h2>
+    <div id="results" class="wl-results"></div>
+    <div id="empty-state" class="wl-empty">
+      <h3 data-i18n="welcome">Willkommen im Wissenshof</h3>
+      <p data-i18n="welcome_lead">Single-File-OA-Such-Werkzeug, das bis zu 8 APIs parallel anfragt.</p>
+      <ul>
+        <li><strong>OpenAlex</strong> — 250M wissenschaftliche Werke, peer-reviewed Index (CC0)</li>
+        <li><strong>DOAB</strong> — 110.000 OA-Bücher, peer-reviewed</li>
+        <li><strong>Zenodo</strong> — 5M Items (Papers, Datasets, Software), CERN, DOI-Vergabe</li>
+        <li><strong>Gutendex</strong> — 75.000 Klassiker public domain (Project Gutenberg)</li>
+        <li><strong>Crossref</strong> — 140M DOIs, Citation-Metadaten</li>
+        <li><em>+ erweitert:</em> arXiv (Preprints), Semantic Scholar (TL;DRs), PubMed (Biomedizin)</li>
+      </ul>
+      <p style="margin-top: var(--sp-4); font-size: var(--fs-sm);" data-i18n="welcome_note">
+        Suche eingeben, Quellen wählen, Filter setzen, ▶ klicken. Treffer als Favorit (★), Export BibTeX/RIS/JSON/CSV.<br>
+        Daten bleiben lokal im Browser — kein Backend, keine Cookies, keine Tracker.
+      </p>
+    </div>
+  </section>
+
+</main>
+
+<div class="wl-modal" id="export-modal" role="dialog" aria-modal="true" aria-labelledby="export-title">
+  <div class="wl-modal-content">
+    <div class="wl-modal-title" id="export-title">Export</div>
+    <div class="wl-tabs" role="tablist">
+      <button class="wl-tab wl-tab--active" data-format="bibtex" role="tab" aria-selected="true">BibTeX</button>
+      <button class="wl-tab" data-format="ris" role="tab" aria-selected="false">RIS</button>
+      <button class="wl-tab" data-format="json" role="tab" aria-selected="false">JSON</button>
+      <button class="wl-tab" data-format="csv" role="tab" aria-selected="false">CSV</button>
+    </div>
+    <textarea id="export-area" class="wl-export-area" readonly aria-label="Export-Inhalt"></textarea>
+    <div class="wl-modal-actions">
+      <button class="wl-btn wl-btn--primary" id="btn-copy" data-i18n="copy">In Zwischenablage</button>
+      <button class="wl-btn" id="btn-download" data-i18n="download">Datei laden</button>
+      <button class="wl-btn" id="btn-close-modal" data-i18n="close">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<footer class="wl-footer">
+  Wissenshof v1.1.1 · Thomas Schüller · Syntagma Forschung · Wien<br>
+  <a href="https://orcid.org/0009-0003-9799-6747" target="_blank" rel="noopener">ORCID 0009-0003-9799-6747</a>
+  · privat finanziert · ohne institutionelle Affiliation<br>
+  Code: CC BY 4.0 · 8 OA-APIs · Single-File · kein Backend · keine Tracker
+</footer>
+
+<script>
+// ============================================================
+// Wissenshof v1.1.1 · Werkstatt 7b · 7. Mai 2026
+// 8 APIs: OpenAlex, DOAB, Zenodo, Gutendex, Crossref, arXiv, Semantic Scholar, PubMed
+// ============================================================
+
+const STATE = {
+  results: [],
+  favs: JSON.parse(localStorage.getItem('wissenshof_favs_v1') || '[]'),
+  showFavsOnly: false,
+  exportFormat: 'bibtex',
+  lang: localStorage.getItem('wissenshof_lang') || 'de',
+};
+
+const I18N = {
+  de: { search:'Suche', export:'Export', favs:'Favoriten', lang:'Sprache',
+        year_from:'Jahr ab', year_to:'Jahr bis', oa_only:'nur Open Access',
+        type:'Typ', status:'Status', ready:'bereit', hits:'Treffer',
+        from_sources:'aus Quellen', last_query:'letzte Suche',
+        welcome:'Willkommen im Wissenshof',
+        welcome_lead:'Single-File-OA-Such-Werkzeug, das bis zu 8 APIs parallel anfragt.',
+        welcome_note:'Suche eingeben, Quellen wählen, Filter setzen, ▶ klicken. Treffer als Favorit (★), Export BibTeX/RIS/JSON/CSV.',
+        copy:'In Zwischenablage', download:'Datei laden', close:'Schließen',
+        sources_default:'Quellen — Standard (5)', more_sources:'Weitere Quellen (Preprints, Medizin) anzeigen' },
+  en: { search:'Search', export:'Export', favs:'Favorites', lang:'Language',
+        year_from:'Year from', year_to:'Year to', oa_only:'Open Access only',
+        type:'Type', status:'Status', ready:'ready', hits:'Hits',
+        from_sources:'from sources', last_query:'last query',
+        welcome:'Welcome to Wissenshof',
+        welcome_lead:'Single-file OA search tool, queries up to 8 APIs in parallel.',
+        welcome_note:'Enter term, select sources, set filters, click ▶. Save as favorite (★), export BibTeX/RIS/JSON/CSV.',
+        copy:'Copy', download:'Download', close:'Close',
+        sources_default:'Sources — Default (5)', more_sources:'Show more sources (Preprints, Medicine)' }
+};
+
+function applyLang() {
+  document.documentElement.lang = STATE.lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (I18N[STATE.lang][key]) el.textContent = I18N[STATE.lang][key];
+  });
+}
+
+// ============== Quellen-Fetcher (8 APIs) ==============
+
+async function searchOpenAlex(query, filters) {
+  let url = `https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=25`;
+  const fParts = [];
+  if (filters.yearFrom) fParts.push(`from_publication_date:${filters.yearFrom}-01-01`);
+  if (filters.yearTo)   fParts.push(`to_publication_date:${filters.yearTo}-12-31`);
+  if (filters.lang)     fParts.push(`language:${filters.lang}`);
+  if (filters.oa === 'oa')   fParts.push(`is_oa:true`);
+  if (filters.oa === 'full') fParts.push(`has_fulltext:true`);
+  if (filters.type === 'book')    fParts.push(`type:book`);
+  if (filters.type === 'article') fParts.push(`type:article`);
+  if (filters.type === 'chapter') fParts.push(`type:book-chapter`);
+  if (filters.type === 'preprint')fParts.push(`type:preprint`);
+  if (fParts.length) url += '&filter=' + fParts.join(',');
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('OpenAlex ' + res.status);
+  const data = await res.json();
+  return (data.results || []).map(w => ({
+    source: 'OpenAlex',
+    kind: w.type === 'preprint' ? 'preprint' : (w.type === 'book' ? 'book' : 'peer'),
+    id: w.id,
+    title: w.title || w.display_name || '(ohne Titel)',
+    authors: (w.authorships || []).slice(0, 5).map(a => a.author && a.author.display_name).filter(Boolean),
+    year: w.publication_year,
+    type: w.type,
+    doi: w.doi ? w.doi.replace('https://doi.org/', '') : null,
+    abstract: w.abstract_inverted_index ? reconstructAbstract(w.abstract_inverted_index) : null,
+    is_oa: w.open_access && w.open_access.is_oa,
+    oa_url: w.open_access && w.open_access.oa_url,
+    license: w.open_access && w.open_access.license || null,
+    venue: w.primary_location && w.primary_location.source && w.primary_location.source.display_name,
+    lang: w.language,
+    cited_by: w.cited_by_count,
+  }));
+}
+
+function reconstructAbstract(idx) {
+  if (!idx) return null;
+  const words = [];
+  Object.entries(idx).forEach(([word, positions]) => {
+    positions.forEach(p => { words[p] = word; });
+  });
+  return words.join(' ').slice(0, 500);
+}
+
+async function searchDOAB(query) {
+  const url = `https://directory.doabooks.org/rest/search?query=${encodeURIComponent(query)}&expand=metadata`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('DOAB ' + res.status);
+  const data = await res.json();
+  return (data || []).slice(0, 25).map(b => {
+    const meta = {};
+    (b.metadata || []).forEach(m => {
+      if (!meta[m.key]) meta[m.key] = [];
+      meta[m.key].push(m.value);
+    });
+    return {
+      source: 'DOAB', kind: 'book',
+      id: b.handle || b.id,
+      title: (meta['dc.title'] || ['(ohne Titel)'])[0],
+      authors: (meta['dc.contributor.author'] || []),
+      year: (meta['dc.date.issued'] || [])[0] ? parseInt((meta['dc.date.issued'])[0]) : null,
+      type: 'book',
+      doi: (meta['oapen.identifier.doi'] || meta['dc.identifier.doi'] || [])[0],
+      abstract: (meta['dc.description.abstract'] || [])[0],
+      is_oa: true,
+      oa_url: b.handle ? `https://directory.doabooks.org/handle/${b.handle}` : null,
+      license: (meta['oapen.relation.isPublishedBy'] && (meta['oapen.relation.isPublishedBy'])[0]) || null,
+      venue: (meta['publisher.name'] || meta['oapen.publisher'] || [])[0],
+      lang: (meta['dc.language'] || [])[0],
+    };
+  });
+}
+
+async function searchZenodo(query, filters) {
+  let url = `https://zenodo.org/api/records/?q=${encodeURIComponent(query)}&size=25&sort=mostrecent`;
+  if (filters.type === 'book')    url += '&type=publication&subtype=book';
+  if (filters.type === 'article') url += '&type=publication';
+  if (filters.type === 'dataset') url += '&type=dataset';
+  if (filters.type === 'preprint')url += '&type=publication&subtype=preprint';
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Zenodo ' + res.status);
+  const data = await res.json();
+  return (data.hits && data.hits.hits || []).map(r => {
+    const m = r.metadata || {};
+    const creators = m.creators || [];
+    const resType = (m.resource_type && (m.resource_type.subtype || m.resource_type.type)) || 'publication';
+    const kindMap = { dataset:'data', preprint:'preprint', book:'book', publication:'peer' };
+    return {
+      source: 'Zenodo',
+      kind: kindMap[resType] || 'peer',
+      id: 'zenodo-' + r.id,
+      title: m.title,
+      authors: creators.map(c => c.name).slice(0, 5),
+      year: m.publication_date ? parseInt(m.publication_date.slice(0, 4)) : null,
+      type: resType,
+      doi: m.doi,
+      abstract: m.description ? m.description.replace(/<[^>]+>/g, '').slice(0, 500) : null,
+      is_oa: m.access_right === 'open',
+      oa_url: r.links && r.links.self_html,
+      license: m.license && (m.license.id || m.license),
+      venue: 'Zenodo',
+      lang: m.language,
+    };
+  });
+}
+
+async function searchGutendex(query, filters) {
+  let url = `https://gutendex.com/books/?search=${encodeURIComponent(query)}`;
+  if (filters.lang) url += `&languages=${filters.lang}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Gutendex ' + res.status);
+  const data = await res.json();
+  return (data.results || []).slice(0, 25).map(b => ({
+    source: 'Gutendex', kind: 'classic',
+    id: 'gutenberg-' + b.id,
+    title: b.title,
+    authors: (b.authors || []).map(a => a.name),
+    year: b.authors && b.authors[0] && b.authors[0].death_year ? b.authors[0].death_year : null,
+    type: 'book',
+    doi: null,
+    abstract: null,
+    is_oa: true,
+    oa_url: b.formats['text/html'] || b.formats['text/plain'] || b.formats['application/epub+zip'] || null,
+    license: 'Public Domain',
+    venue: 'Project Gutenberg',
+    lang: (b.languages || [])[0],
+    download_count: b.download_count,
+  }));
+}
+
+async function searchCrossref(query, filters) {
+  let url = `https://api.crossref.org/works?query=${encodeURIComponent(query)}&rows=25`;
+  if (filters.yearFrom || filters.yearTo) {
+    const from = filters.yearFrom || '1700';
+    const to   = filters.yearTo   || '2026';
+    url += `&filter=from-pub-date:${from},until-pub-date:${to}`;
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Crossref ' + res.status);
+  const data = await res.json();
+  return (data.message && data.message.items || []).map(w => ({
+    source: 'Crossref', kind: 'crossref',
+    id: w.DOI,
+    title: (w.title || ['(ohne Titel)'])[0],
+    authors: (w.author || []).map(a => `${a.given || ''} ${a.family || ''}`.trim()).filter(Boolean),
+    year: w.issued && w.issued['date-parts'] && w.issued['date-parts'][0] && w.issued['date-parts'][0][0],
+    type: w.type,
+    doi: w.DOI,
+    abstract: w.abstract ? w.abstract.replace(/<[^>]+>/g, '').slice(0, 500) : null,
+    is_oa: false,
+    oa_url: null,
+    license: w.license && w.license[0] ? w.license[0].URL : null,
+    venue: (w['container-title'] || [])[0],
+    lang: w.language,
+    cited_by: w['is-referenced-by-count'],
+    publisher: w.publisher,
+  }));
+}
+
+async function searchArxiv(query) {
+  // arXiv API liefert Atom-XML, parsen wir manuell
+  const url = `https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(query)}&max_results=25&sortBy=relevance`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('arXiv ' + res.status);
+  const xml = await res.text();
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xml, 'text/xml');
+  const entries = doc.querySelectorAll('entry');
+  const out = [];
+  entries.forEach(e => {
+    const id = e.querySelector('id') && e.querySelector('id').textContent;
+    const title = e.querySelector('title') && e.querySelector('title').textContent.trim();
+    const summary = e.querySelector('summary') && e.querySelector('summary').textContent.trim().slice(0, 500);
+    const published = e.querySelector('published') && e.querySelector('published').textContent;
+    const authors = [];
+    e.querySelectorAll('author name').forEach(a => authors.push(a.textContent));
+    const doi = e.querySelector('arxiv\\:doi, doi');
+    out.push({
+      source: 'arXiv', kind: 'preprint',
+      id: id,
+      title: title,
+      authors: authors.slice(0, 5),
+      year: published ? parseInt(published.slice(0, 4)) : null,
+      type: 'preprint',
+      doi: doi ? doi.textContent : null,
+      abstract: summary,
+      is_oa: true,
+      oa_url: id, // arXiv-URL ist gleichzeitig OA-URL
+      license: 'arXiv (varies)',
+      venue: 'arXiv',
+      lang: 'en',
+    });
+  });
+  return out;
+}
+
+async function searchSemanticScholar(query, filters) {
+  let url = `https://api.semanticscholar.org/graph/v1/paper/search?query=${encodeURIComponent(query)}&limit=25&fields=title,abstract,authors,year,venue,externalIds,openAccessPdf,publicationTypes,tldr`;
+  if (filters.yearFrom) url += `&year=${filters.yearFrom}-${filters.yearTo || 2026}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Semantic Scholar ' + res.status);
+  const data = await res.json();
+  return (data.data || []).map(p => ({
+    source: 'Semantic Scholar',
+    kind: (p.publicationTypes && p.publicationTypes.includes('Preprint')) ? 'preprint' : 'peer',
+    id: 'ss-' + p.paperId,
+    title: p.title,
+    authors: (p.authors || []).slice(0, 5).map(a => a.name),
+    year: p.year,
+    type: 'article',
+    doi: p.externalIds && p.externalIds.DOI,
+    abstract: p.tldr && p.tldr.text || p.abstract || null,
+    is_oa: !!(p.openAccessPdf && p.openAccessPdf.url),
+    oa_url: p.openAccessPdf && p.openAccessPdf.url,
+    license: null,
+    venue: p.venue,
+    lang: 'en',
+  }));
+}
+
+async function searchPubMed(query, filters) {
+  // Erst Suche, dann Details holen
+  let searchUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=${encodeURIComponent(query)}&retmax=25&retmode=json`;
+  if (filters.yearFrom || filters.yearTo) {
+    const from = filters.yearFrom || '1700';
+    const to   = filters.yearTo   || '2026';
+    searchUrl += `&datetype=pdat&mindate=${from}&maxdate=${to}`;
+  }
+  const r1 = await fetch(searchUrl);
+  if (!r1.ok) throw new Error('PubMed search ' + r1.status);
+  const ids = (await r1.json()).esearchresult.idlist || [];
+  if (!ids.length) return [];
+  const r2 = await fetch(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id=${ids.join(',')}&retmode=json`);
+  if (!r2.ok) throw new Error('PubMed summary ' + r2.status);
+  const sum = (await r2.json()).result || {};
+  return ids.map(id => {
+    const it = sum[id]; if (!it) return null;
+    const authors = (it.authors || []).slice(0, 5).map(a => a.name);
+    return {
+      source: 'PubMed', kind: 'medical',
+      id: 'pubmed-' + id,
+      title: it.title,
+      authors: authors,
+      year: it.pubdate ? parseInt(it.pubdate.slice(0, 4)) : null,
+      type: 'article',
+      doi: (it.articleids || []).find(a => a.idtype === 'doi') && (it.articleids.find(a => a.idtype === 'doi').value),
+      abstract: null,
+      is_oa: false, // PubMed-Summary sagt's nicht direkt
+      oa_url: `https://pubmed.ncbi.nlm.nih.gov/${id}/`,
+      license: null,
+      venue: it.fulljournalname || it.source,
+      lang: it.lang ? it.lang[0] : 'en',
+    };
+  }).filter(Boolean);
+}
+
+// ============== Orchestrierung ==============
+async function runSearch() {
+  const query = document.getElementById('search-input').value.trim();
+  if (!query) { setStatus('bitte Suchbegriff eingeben'); return; }
+
+  const filters = {
+    lang:     document.getElementById('filter-lang').value || null,
+    yearFrom: document.getElementById('filter-year-from').value || null,
+    yearTo:   document.getElementById('filter-year-to').value || null,
+    oa:       document.getElementById('filter-oa').value,
+    type:     document.getElementById('filter-type').value || null,
+  };
+  const sources = {
+    openalex: document.getElementById('src-openalex').checked,
+    doab:     document.getElementById('src-doab').checked,
+    zenodo:   document.getElementById('src-zenodo').checked,
+    gutendex: document.getElementById('src-gutendex').checked,
+    crossref: document.getElementById('src-crossref').checked,
+    arxiv:    document.getElementById('src-arxiv').checked,
+    semanticscholar: document.getElementById('src-semanticscholar').checked,
+    pubmed:   document.getElementById('src-pubmed').checked,
+  };
+  const sourceCount = Object.values(sources).filter(Boolean).length;
+  if (!sourceCount) { setStatus('mindestens eine Quelle wählen'); return; }
+
+  setStatus('lädt…');
+  document.getElementById('btn-search').disabled = true;
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('results').innerHTML = '<div class="wl-loading">Anfrage läuft an ' + sourceCount + ' Quellen…</div>';
+
+  const tasks = [];
+  if (sources.openalex) tasks.push(['OpenAlex', searchOpenAlex(query, filters)]);
+  if (sources.doab)     tasks.push(['DOAB',     searchDOAB(query)]);
+  if (sources.zenodo)   tasks.push(['Zenodo',   searchZenodo(query, filters)]);
+  if (sources.gutendex) tasks.push(['Gutendex', searchGutendex(query, filters)]);
+  if (sources.crossref) tasks.push(['Crossref', searchCrossref(query, filters)]);
+  if (sources.arxiv)    tasks.push(['arXiv',    searchArxiv(query)]);
+  if (sources.semanticscholar) tasks.push(['Semantic Scholar', searchSemanticScholar(query, filters)]);
+  if (sources.pubmed)   tasks.push(['PubMed',   searchPubMed(query, filters)]);
+
+  const settled = await Promise.allSettled(tasks.map(t => t[1]));
+  let all = [];
+  let okSources = 0;
+  const errors = [];
+  settled.forEach((r, i) => {
+    const name = tasks[i][0];
+    if (r.status === 'fulfilled') {
+      all = all.concat(r.value);
+      okSources++;
+    } else {
+      errors.push(`${name}: ${r.reason.message}`);
+      console.warn('Source error', name, r.reason);
+    }
+  });
+
+  // Dedupe nach DOI
+  const seen = new Set();
+  all = all.filter(item => {
+    const norm = item.doi && item.doi.toLowerCase().replace(/^https?:\/\/doi\.org\//, '');
+    if (norm && seen.has(norm)) return false;
+    if (norm) seen.add(norm);
+    return true;
+  });
+
+  // Client-Side-Filter
+  if (filters.lang) all = all.filter(r => !r.lang || r.lang === filters.lang);
+  if (filters.yearFrom) all = all.filter(r => !r.year || r.year >= parseInt(filters.yearFrom));
+  if (filters.yearTo)   all = all.filter(r => !r.year || r.year <= parseInt(filters.yearTo));
+  if (filters.oa === 'oa')   all = all.filter(r => r.is_oa);
+  if (filters.oa === 'full') all = all.filter(r => r.is_oa && r.oa_url);
+
+  STATE.results = all;
+  document.getElementById('stat-hits').textContent = all.length;
+  document.getElementById('stat-sources').textContent = okSources + '/' + sourceCount;
+  document.getElementById('stat-query').textContent = query.slice(0, 30) + (query.length > 30 ? '…' : '');
+
+  setStatus(errors.length ? `teilweise fertig (${errors.length} Fehler — Konsole für Details)` : 'fertig');
+  document.getElementById('btn-search').disabled = false;
+  renderResults();
+}
+
+function setStatus(s) { document.getElementById('stat-status').textContent = s; }
+
+// ============== Rendern ==============
+function renderResults() {
+  const container = document.getElementById('results');
+  let items = STATE.showFavsOnly
+    ? STATE.results.filter(r => STATE.favs.includes(r.id))
+    : STATE.results;
+  if (!items.length) {
+    container.innerHTML = '<div class="wl-empty"><p>Keine Treffer mit aktuellen Filtern.</p></div>';
+    document.getElementById('btn-export').disabled = true;
+    return;
+  }
+  container.innerHTML = items.map(r => renderCard(r)).join('');
+  document.getElementById('btn-export').disabled = false;
+  container.querySelectorAll('.wl-fav-btn').forEach(btn => {
+    btn.addEventListener('click', () => toggleFav(btn.dataset.id));
+  });
+}
+
+function renderCard(r) {
+  const isFav = STATE.favs.includes(r.id);
+  const cardClass = `wl-result-card wl-result--${r.kind}`;
+  const tags = [];
+  if (r.is_oa) tags.push('<span class="wl-tag wl-tag--green">OA</span>');
+  if (r.kind === 'peer')     tags.push('<span class="wl-tag wl-tag--green">PEER</span>');
+  if (r.kind === 'book')     tags.push('<span class="wl-tag wl-tag--accent">BUCH</span>');
+  if (r.kind === 'classic')  tags.push('<span class="wl-tag wl-tag--amber">KLASSIKER</span>');
+  if (r.kind === 'crossref') tags.push('<span class="wl-tag wl-tag--blue">DOI</span>');
+  if (r.kind === 'preprint') tags.push('<span class="wl-tag wl-tag--purple">PREPRINT</span>');
+  if (r.kind === 'data')     tags.push('<span class="wl-tag wl-tag--blue">DATA</span>');
+  if (r.kind === 'medical')  tags.push('<span class="wl-tag wl-tag--red">MED</span>');
+  if (r.license) tags.push(`<span class="wl-tag wl-tag--purple">${escapeHtml(String(r.license).slice(0, 16))}</span>`);
+  if (r.cited_by && r.cited_by > 50) tags.push(`<span class="wl-tag wl-tag--amber">cit ${r.cited_by}</span>`);
+  if (r.lang) tags.push(`<span class="wl-tag wl-tag--blue">${escapeHtml(r.lang).toUpperCase()}</span>`);
+
+  const authorStr = (r.authors || []).length
+    ? r.authors.slice(0, 4).join(', ') + ((r.authors.length > 4) ? ', …' : '')
+    : '(keine Autoren-Angabe)';
+
+  const metaParts = [];
+  if (r.venue)     metaParts.push(`<em>${escapeHtml(r.venue)}</em>`);
+  if (r.doi)       metaParts.push(`DOI ${escapeHtml(r.doi)}`);
+  if (r.publisher) metaParts.push(escapeHtml(r.publisher));
+
+  const links = [];
+  if (r.oa_url) links.push(`<a class="wl-link-btn" href="${escapeAttr(r.oa_url)}" target="_blank" rel="noopener">↗ Volltext</a>`);
+  if (r.doi)    links.push(`<a class="wl-link-btn" href="https://doi.org/${escapeAttr(r.doi)}" target="_blank" rel="noopener">↗ DOI</a>`);
+
+  return `
+    <article class="${cardClass}" aria-label="${escapeAttr(r.title)}">
+      <div class="wl-result__source">
+        <span>${escapeHtml(r.source)} · ${escapeHtml(r.type || '—')}</span>
+        <span class="wl-result__year">${r.year || ''}</span>
+      </div>
+      <div class="wl-result__title">${escapeHtml(r.title)}</div>
+      <div class="wl-result__authors">${escapeHtml(authorStr)}</div>
+      ${metaParts.length ? `<div class="wl-result__meta">${metaParts.join(' · ')}</div>` : ''}
+      ${r.abstract ? `<div class="wl-result__abstract">${escapeHtml(r.abstract)}</div>` : ''}
+      <div class="wl-tag-row">${tags.join('')}</div>
+      <div class="wl-result__actions">
+        ${links.join('')}
+        <button class="wl-link-btn wl-fav-btn ${isFav ? 'wl-fav--on' : ''}" data-id="${escapeAttr(r.id)}" aria-pressed="${isFav}">
+          ${isFav ? '★ Favorit' : '☆ merken'}
+        </button>
+      </div>
+    </article>
+  `;
+}
+
+function toggleFav(id) {
+  const idx = STATE.favs.indexOf(id);
+  if (idx >= 0) STATE.favs.splice(idx, 1);
+  else STATE.favs.push(id);
+  localStorage.setItem('wissenshof_favs_v1', JSON.stringify(STATE.favs));
+  document.getElementById('favs-count').textContent = STATE.favs.length;
+  document.getElementById('stat-favs').textContent = STATE.favs.length;
+  renderResults();
+}
+
+function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c])); }
+function escapeAttr(s) { return escapeHtml(s); }
+
+// ============== Export (BibTeX/RIS/JSON/CSV) ==============
+function generateExport(format) {
+  const items = STATE.showFavsOnly
+    ? STATE.results.filter(r => STATE.favs.includes(r.id))
+    : STATE.results;
+  if (format === 'json') return JSON.stringify(items, null, 2);
+  if (format === 'ris')  return items.map(toRIS).join('\n\n');
+  if (format === 'csv')  return toCSV(items);
+  return items.map(toBibTeX).join('\n\n');
+}
+
+function toBibTeX(r) {
+  const safeKey = (r.authors && r.authors[0] || 'anon').toString().split(',')[0].split(' ').pop().replace(/[^a-zA-Z]/g, '');
+  const key = `${safeKey}${r.year || 'nd'}`;
+  const entryType = r.kind === 'book' || r.kind === 'classic' ? 'book'
+                  : r.kind === 'preprint' ? 'misc'
+                  : 'article';
+  const fields = [];
+  fields.push(`title = {${r.title}}`);
+  if (r.authors && r.authors.length) fields.push(`author = {${r.authors.join(' and ')}}`);
+  if (r.year) fields.push(`year = {${r.year}}`);
+  if (r.venue) fields.push(entryType === 'book' ? `publisher = {${r.venue}}` : `journal = {${r.venue}}`);
+  if (r.doi) fields.push(`doi = {${r.doi}}`);
+  if (r.oa_url) fields.push(`url = {${r.oa_url}}`);
+  fields.push(`note = {Source: ${r.source}${r.license ? '; License: ' + r.license : ''}}`);
+  return `@${entryType}{${key},\n  ${fields.join(',\n  ')}\n}`;
+}
+
+function toRIS(r) {
+  const lines = [];
+  const ty = r.kind === 'book' || r.kind === 'classic' ? 'BOOK' : r.kind === 'preprint' ? 'UNPB' : 'JOUR';
+  lines.push(`TY  - ${ty}`);
+  lines.push(`TI  - ${r.title}`);
+  (r.authors || []).forEach(a => lines.push(`AU  - ${a}`));
+  if (r.year) lines.push(`PY  - ${r.year}`);
+  if (r.venue) lines.push(`JO  - ${r.venue}`);
+  if (r.doi) lines.push(`DO  - ${r.doi}`);
+  if (r.oa_url) lines.push(`UR  - ${r.oa_url}`);
+  lines.push(`ER  - `);
+  return lines.join('\n');
+}
+
+function toCSV(items) {
+  const header = ['Source','Title','Authors','Year','Venue','Type','DOI','OA','License','URL'];
+  const rows = items.map(r => [
+    r.source, r.title, (r.authors||[]).join('; '), r.year || '',
+    r.venue || '', r.type || '', r.doi || '', r.is_oa ? 'yes' : 'no',
+    r.license || '', r.oa_url || ''
+  ]);
+  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  return [header.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\n');
+}
+
+function openExportModal() {
+  document.getElementById('export-area').value = generateExport(STATE.exportFormat);
+  document.getElementById('export-modal').classList.add('wl-modal--open');
+}
+
+// ============== Event-Handler ==============
+document.getElementById('btn-search').addEventListener('click', runSearch);
+document.getElementById('search-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') runSearch();
+});
+document.getElementById('btn-favs-only').addEventListener('click', () => {
+  STATE.showFavsOnly = !STATE.showFavsOnly;
+  document.getElementById('btn-favs-only').classList.toggle('wl-fav--on', STATE.showFavsOnly);
+  renderResults();
+});
+document.getElementById('btn-export').addEventListener('click', openExportModal);
+document.getElementById('btn-close-modal').addEventListener('click', () => {
+  document.getElementById('export-modal').classList.remove('wl-modal--open');
+});
+document.querySelectorAll('.wl-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.wl-tab').forEach(t => { t.classList.remove('wl-tab--active'); t.setAttribute('aria-selected', 'false'); });
+    tab.classList.add('wl-tab--active'); tab.setAttribute('aria-selected', 'true');
+    STATE.exportFormat = tab.dataset.format;
+    document.getElementById('export-area').value = generateExport(STATE.exportFormat);
+  });
+});
+document.getElementById('btn-copy').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(document.getElementById('export-area').value);
+  document.getElementById('btn-copy').textContent = '✓ kopiert';
+  setTimeout(() => { document.getElementById('btn-copy').textContent = I18N[STATE.lang].copy; }, 1500);
+});
+document.getElementById('btn-download').addEventListener('click', () => {
+  const extMap = { bibtex:'bib', ris:'ris', json:'json', csv:'csv' };
+  const ext = extMap[STATE.exportFormat] || 'txt';
+  const mime = STATE.exportFormat === 'csv' ? 'text/csv' : 'text/plain';
+  const blob = new Blob([document.getElementById('export-area').value], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `wissenshof_export.${ext}`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+document.getElementById('btn-lang').addEventListener('click', () => {
+  STATE.lang = STATE.lang === 'de' ? 'en' : 'de';
+  localStorage.setItem('wissenshof_lang', STATE.lang);
+  applyLang();
+});
+
+// Erweiterte Quellen Toggle
+const extToggle = document.getElementById('extended-toggle');
+const extSources = document.getElementById('extended-sources');
+function toggleExtended() {
+  const open = extSources.classList.toggle('wl-open');
+  extToggle.setAttribute('aria-expanded', open);
+  extToggle.firstChild.textContent = open ? '▾ ' : '▸ ';
+}
+extToggle.addEventListener('click', toggleExtended);
+extToggle.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExtended(); }
+});
+
+// Init
+document.getElementById('favs-count').textContent = STATE.favs.length;
+document.getElementById('stat-favs').textContent = STATE.favs.length;
+applyLang();
+console.log('Wissenshof v1.1.1 ready · 8 APIs: OpenAlex, DOAB, Zenodo, Gutendex, Crossref, arXiv, Semantic Scholar, PubMed');
+</script>
+
+</body>
+</html>
